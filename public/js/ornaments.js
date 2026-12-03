@@ -2,7 +2,7 @@
 // 吊飾：建立模型（AI GLB 或 2.5D 立體）、掛鉤與掛繩、隨機掛載、落下與擺動動畫、資源釋放。
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { TREE } from './tree.js';
+import { TREE, radiusAt } from './tree.js';
 
 const gltfLoader = new GLTFLoader();
 const MAX_TEX = 1024;          // 貼圖最大邊長（手機效能）
@@ -77,7 +77,8 @@ function normalizeModel(model) {
   model.position.z -= center.z;
   model.position.y -= box2.max.y;
   const finalSize = box2.getSize(new THREE.Vector3());
-  return { size: finalSize, radius: finalSize.length() / 2 * 0.85 };
+  // 碰撞半徑：以最長邊估計（扁平吊飾若用對角線會過度保守）
+  return { size: finalSize, radius: Math.max(finalSize.x, finalSize.y, finalSize.z) / 2 * 0.9 };
 }
 
 /**
@@ -245,8 +246,8 @@ export class HangingOrnament {
     s.ax += s.vx * dt;
     s.az += s.vz * dt;
     // 限制最大角度，避免穿進樹枝
-    s.ax = THREE.MathUtils.clamp(s.ax, -0.35, 0.35);
-    s.az = THREE.MathUtils.clamp(s.az, -0.35, 0.35);
+    s.ax = THREE.MathUtils.clamp(s.ax, -0.22, 0.22);
+    s.az = THREE.MathUtils.clamp(s.az, -0.22, 0.22);
     this.pivot.rotation.set(s.ax, 0, s.az);
     this.model.rotation.y = this.placement.yaw + Math.sin(time * 0.4 + this.phase) * 0.12;
   }
@@ -283,35 +284,33 @@ export function choosePlacement(tree, built, existing, rand = Math.random) {
     return { center: new THREE.Vector3(p.hang[0], p.hang[1] - p.length - o.halfHeight, p.hang[2]), r: o.radius };
   });
 
-  for (const scale of [1, 0.88, 0.76]) {
-    const r = built.radius * scale;
-    const halfH = (built.size.y * scale) / 2;
+  for (const fallback of [1, 0.85, 0.72]) {
     /** @type {{ p: Placement, score: number } | null} */
     let best = null;
-    const tries = Math.min(tree.candidates.length, 260);
+    const tries = Math.min(tree.candidates.length, 400);
     for (let i = 0; i < tries; i++) {
       const ci = Math.floor(rand() * tree.candidates.length);
       if (used.has(ci)) continue;
       const c = tree.candidates[ci];
-      // 不同掛繩長度都試試看
-      for (const length of [0.12, 0.17, 0.23]) {
+      if (c.t < 0.65) continue; // 只掛在靠近枝端的位置，才看得到、不會埋進樹裡
+      // 越高的樹枝越短，吊飾也跟著小一點，看起來比例自然
+      const heightScale = THREE.MathUtils.clamp(1.05 - ((c.pos.y - 1) / 3.2) * 0.4, 0.62, 1);
+      const scale = fallback * heightScale;
+      const r = built.radius * scale;
+      const halfH = (built.size.y * scale) / 2;
+      for (const length of [0.1, 0.14, 0.19]) {
         const center = new THREE.Vector3(c.pos.x, c.pos.y - length - halfH, c.pos.z);
         if (center.y - halfH < 0.75) continue; // 不能碰到樹盆或地面
-        // 1) 不穿透樹枝/針葉
-        const clearance = tree.grid.nearest(center, r + 0.25);
-        if (clearance < r + 0.075) continue;
-        // 2) 掛繩路徑上不能有太密的枝葉（取中點檢查）
-        const mid = new THREE.Vector3(c.pos.x, c.pos.y - length * 0.6, c.pos.z);
-        if (tree.grid.nearest(mid, 0.1) < 0.035 && length > 0.15) continue;
+        // 1) 必須在樹的外層（接近外輪廓），不會埋進枝葉深處
+        if (Math.hypot(center.x, center.z) < radiusAt(center.y) * 0.8) continue;
+        // 2) 不穿透樹枝：與最近的針葉簇保持距離（允許稍微貼近蓬鬆的針葉尖端）
+        const clearance = tree.grid.nearest(center, r + 0.3);
+        if (clearance < r * 0.4 + 0.02) continue;
         // 3) 與其他吊飾不重疊
         let minOther = Infinity;
         for (const o of others) minOther = Math.min(minOther, center.distanceTo(o.center) - o.r - r);
-        if (minOther < 0.06) continue;
-        // 4) 要在樹的外側可見處（徑向距離接近外輪廓）
-        const radial = Math.hypot(center.x, center.z);
-        if (radial < 0.35) continue;
-        const spread = Math.min(minOther, 1.2);
-        const score = spread * 1.5 + clearance * 0.8 + rand() * 0.35 - Math.abs(length - 0.17) * 0.5;
+        if (minOther < 0.03) continue;
+        const score = Math.min(minOther, 1.2) * 1.5 + clearance * 0.8 + rand() * 0.3;
         if (!best || score > best.score) {
           best = {
             score,
