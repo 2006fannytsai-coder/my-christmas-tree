@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+  <meta name="theme-color" content="#1a1430" />
+  <meta name="description" content="拍下你的物品，變成獨一無二的 3D 聖誕樹吊飾。" />
+  <title>My Christmas Tree</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 4 54 50H10z' fill='%232f7a4f'/%3E%3Crect x='28' y='50' width='8' height='10' fill='%236b4423'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Noto+Sans+TC:wght@400;700&display=swap" />
+  <link rel="stylesheet" href="css/app.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <canvas id="scene" aria-label="3D 聖誕樹，拖曳可旋轉，滾輪或雙指可縮放"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+
+    <!-- 載入畫面 -->
+    <div id="loader" class="loader" role="status">
+      <div class="loader-tree" aria-hidden="true"><span></span><span></span><span></span></div>
+      <p>正在種下你的聖誕樹…</p>
+    </div>
+
+    <!-- 頂部列 -->
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-icon" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3l4 7h-2.5l5.5 9h-3l6 10H10l6-10h-3l5.5-9H16z" fill="currentColor"/><rect x="18" y="29" width="4" height="6" rx="1" fill="currentColor" opacity=".7"/></svg>
+        <div>
+          <h1>My Christmas Tree</h1>
+          <p id="count-label" class="sub">還沒有吊飾，拍下第一個物品吧</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="btn-collection" class="icon-btn" aria-label="我的收藏" title="我的收藏">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7v7H4zM13 5h7v7h-7zM4 14h7v5H4zM13 14h7v5h-7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+          <span id="collection-badge" class="badge" hidden>0</span>
+        </button>
+        <button id="btn-info" class="icon-btn" aria-label="說明與設定" title="說明與設定">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 11v6M12 7.5v.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 空樹提示 -->
+    <div id="empty-hint" class="empty-hint" hidden>
+      <p>拍下身邊任何物品<br />它會變成樹上獨一無二的吊飾 ✨</p>
+    </div>
+
+    <!-- 主要操作 -->
+    <nav class="dock" aria-label="新增吊飾">
+      <button id="btn-upload" class="dock-btn secondary" aria-label="從相簿或電腦選擇照片">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10" r="1.8" fill="currentColor"/><path d="M4 17l5-5 4 4 3-3 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        <span>相簿</span>
+      </button>
+      <button id="btn-camera" class="capture-btn" aria-label="拍照製作吊飾">
+        <span class="capture-ring" aria-hidden="true"></span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6l1.3-2h4.4l1.3 2H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12.5" r="3.6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+        <span class="capture-label">拍照</span>
+      </button>
+      <button id="btn-reset-view" class="dock-btn secondary" aria-label="重設視角">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>視角</span>
+      </button>
+    </nav>
+
+    <input id="file-any" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" hidden />
+    <input id="file-capture" type="file" accept="image/*" capture="environment" hidden />
+
+    <!-- 相機 -->
+    <section id="camera-sheet" class="sheet camera-sheet" role="dialog" aria-modal="true" aria-label="相機" hidden>
+      <div class="camera-frame">
+        <video id="camera-video" playsinline muted></video>
+        <div class="camera-guide" aria-hidden="true"></div>
+        <p class="camera-tip">把物品放在框內，背景越單純越好</p>
+      </div>
+      <div class="camera-actions">
+        <button id="camera-cancel" class="ghost-btn">取消</button>
+        <button id="camera-shoot" class="shutter" aria-label="拍下照片"><span></span></button>
+        <button id="camera-flip" class="ghost-btn" aria-label="切換鏡頭">翻轉</button>
+      </div>
+    </section>
+
+    <!-- 照片預覽 -->
+    <section id="preview-sheet" class="sheet card-sheet" role="dialog" aria-modal="true" aria-labelledby="preview-title" hidden>
+      <div class="sheet-card">
+        <h2 id="preview-title">這就是你的新吊飾嗎？</h2>
+        <div class="preview-photo"><img id="preview-img" alt="照片預覽" /></div>
+        <label class="field">
+          <span>吊飾名稱</span>
+          <input id="preview-name" maxlength="16" placeholder="例如：我的貓咪" />
+          <small id="preview-name-hint">留空時會由 AI 或系統自動命名</small>
+        </label>
+        <fieldset class="mode-picker">
+          <legend>生成方式</legend>
+          <label><input type="radio" name="mode" value="auto" checked /><span><b>自動</b><em>優先 AI 3D，不可用時改 2.5D</em></span></label>
+          <label><input type="radio" name="mode" value="ai3d" /><span><b>AI 3D 模型</b><em id="mode-ai-desc">需要伺服器設定 API 金鑰</em></span></label>
+          <label><input type="radio" name="mode" value="2.5d" /><span><b>2.5D 立體吊飾</b><em>本機去背＋厚度，速度快</em></span></label>
+        </fieldset>
+        <div class="sheet-actions">
+          <button id="preview-retake" class="ghost-btn">重新拍攝</button>
+          <button id="preview-confirm" class="primary-btn">確認生成</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 生成進度 -->
+    <section id="progress-sheet" class="progress-sheet" role="status" aria-live="polite" hidden>
+      <div class="progress-card">
+        <div class="progress-head">
+          <div class="progress-thumb"><img id="progress-img" alt="" /></div>
+          <div>
+            <h3 id="progress-title">正在製作吊飾</h3>
+            <p id="progress-sub">請稍候，這需要一點時間</p>
+          </div>
+          <div class="elf" aria-hidden="true"><span class="bauble"></span></div>
+        </div>
+        <ol id="progress-steps" class="steps">
+          <li data-step="analyze">正在分析照片</li>
+          <li data-step="recognize">正在辨識物品</li>
+          <li data-step="model">正在建立 3D 模型</li>
+          <li data-step="prepare">正在準備吊飾</li>
+          <li data-step="hang">正在掛上聖誕樹</li>
+        </ol>
+        <div class="bar"><div id="progress-bar"></div></div>
+        <div id="progress-error" class="progress-error" hidden>
+          <p id="progress-error-text"></p>
+          <div class="sheet-actions wrap">
+            <button id="err-retry" class="primary-btn small">重新生成</button>
+            <button id="err-fallback" class="ghost-btn small">改用 2.5D 吊飾</button>
+            <button id="err-close" class="ghost-btn small">先不要</button>
+          </div>
+        </div>
+        <button id="progress-cancel" class="link-btn">取消</button>
+      </div>
+    </section>
+
+    <!-- 吊飾詳情 -->
+    <section id="detail-sheet" class="sheet card-sheet" role="dialog" aria-modal="true" aria-labelledby="detail-name" hidden>
+      <div class="sheet-card detail-card">
+        <button id="detail-close" class="close-x" aria-label="關閉">×</button>
+        <div class="detail-stage"><canvas id="detail-canvas" aria-label="吊飾 3D 放大檢視，可拖曳旋轉"></canvas><span class="stage-tip">拖曳旋轉</span></div>
+        <div class="detail-info">
+          <div class="detail-title-row">
+            <input id="detail-name" class="title-input" maxlength="16" aria-label="吊飾名稱（可編輯）" />
+            <span id="detail-mode" class="pill"></span>
+          </div>
+          <p id="detail-date" class="muted"></p>
+          <p id="detail-desc" class="muted small"></p>
+          <figure class="detail-photo"><img id="detail-photo" alt="原始照片" /><figcaption>原始照片</figcaption></figure>
+          <div class="sheet-actions">
+            <button id="detail-delete" class="danger-btn">移除這個吊飾</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 收藏 -->
+    <aside id="collection-drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="collection-title" hidden>
+      <div class="drawer-panel">
+        <div class="drawer-head"><h2 id="collection-title">我的收藏</h2><button class="close-x" data-close aria-label="關閉">×</button></div>
+        <ul id="collection-list" class="collection-grid"></ul>
+        <p id="collection-empty" class="muted center">還沒有吊飾喔</p>
+      </div>
+    </aside>
+
+    <!-- 說明 -->
+    <aside id="info-drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="info-title" hidden>
+      <div class="drawer-panel">
+        <div class="drawer-head"><h2 id="info-title">玩法與狀態</h2><button class="close-x" data-close aria-label="關閉">×</button></div>
+        <ol class="howto">
+          <li>按下 <b>拍照</b> 或 <b>相簿</b>，選一個物品。</li>
+          <li>確認照片後，AI 會把它變成迷你吊飾。</li>
+          <li>吊飾會自動掛到樹上空著的位置。</li>
+          <li>點吊飾可以放大查看、改名或移除。</li>
+          <li>想看樹下方：滾輪會往游標的位置放大；電腦按住<b>右鍵</b>拖曳、手機用<b>雙指</b>拖曳可以上下移動畫面。按「視角」回到全景。</li>
+        </ol>
+        <h3>服務狀態</h3>
+        <ul id="status-list" class="status-list"></ul>
+        <p id="privacy-note" class="muted small"></p>
+        <button id="btn-clear-all" class="danger-btn ghost">清除這棵樹的所有吊飾</button>
+      </div>
+    </aside>
+
+    <div id="toast" class="toast" role="alert" hidden></div>
+    <div id="fatal" class="fatal" hidden>
+      <h2>3D 畫面無法啟動</h2>
+      <p id="fatal-text"></p>
+      <button class="primary-btn" onclick="location.reload()">重新載入</button>
+    </div>
+  </div>
+
+  <script>
+    // 若模組或 3D 函式庫載入失敗，顯示友善訊息而不是空白畫面
+    window.addEventListener('error', function (e) {
+      if (window.__xmasBooted) return;
+      var f = document.getElementById('fatal');
+      document.getElementById('fatal-text').textContent = '請確認網路連線（需要載入 3D 函式庫）後重新整理。' + (e && e.message ? '（' + e.message + '）' : '');
+      f.hidden = false;
+      document.getElementById('loader').hidden = true;
+    });
+    // 3D 函式庫（CDN）若 25 秒內沒有載入成功，顯示提示而不是一直轉圈
+    setTimeout(function () {
+      if (window.__xmasBooted) return;
+      document.getElementById('fatal-text').textContent = '3D 函式庫載入失敗或太慢。請確認網路連線（需要連到 cdn.jsdelivr.net）後重新整理。';
+      document.getElementById('fatal').hidden = false;
+      document.getElementById('loader').hidden = true;
+    }, 25000);
+  </script>
+  <script type="module">
+    // 用動態載入捕捉 3D 函式庫下載失敗，顯示清楚的錯誤而不是空白畫面
+    import('./js/main.js').catch(function (err) {
+      console.error(err);
+      document.getElementById('fatal-text').textContent = '3D 函式庫無法載入。請確認網路連線（需要連到 cdn.jsdelivr.net）後重新整理。';
+      document.getElementById('fatal').hidden = false;
+      document.getElementById('loader').hidden = true;
+    });
+  </script>
+</body>
+</html>

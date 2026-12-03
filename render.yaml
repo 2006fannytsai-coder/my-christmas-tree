@@ -1,0 +1,19 @@
+# Render 一鍵部署設定（Blueprint）：New → Blueprint → 選擇這個 GitHub 倉庫
+# 個人制（每人一棵樹，資料存在玩家自己的瀏覽器），免費方案即可。
+services:
+  - type: web
+    name: my-christmas-tree
+    runtime: node
+    plan: free
+    buildCommand: echo "no build needed"
+    startCommand: node server/server.mjs
+    healthCheckPath: /api/health
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: SHARED_TREE
+        value: "off"
+      - key: MESHY_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false

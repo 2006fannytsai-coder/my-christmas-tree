@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>imageproc test</title></head>
+<body style="background:#333;color:#fff;font:12px sans-serif">
+<div id="out"></div>
+<script type="module">
+import { cutoutObject, decodePhoto, canvasToBlob } from '/js/imageproc.js';
+import { storage } from '/js/storage.js';
+function scene(kind){
+  const c=document.createElement('canvas'); c.width=800;c.height=600; const x=c.getContext('2d');
+  if(kind==='plain'){ x.fillStyle='#f4f1ea'; x.fillRect(0,0,800,600); }
+  if(kind==='gradient'){ const g=x.createLinearGradient(0,0,800,600); g.addColorStop(0,'#cfd8e3'); g.addColorStop(1,'#8e9aab'); x.fillStyle=g; x.fillRect(0,0,800,600);
+    for(let i=0;i<4000;i++){x.fillStyle=`rgba(0,0,0,${Math.random()*0.08})`; x.fillRect(Math.random()*800,Math.random()*600,3,3);} }
+  if(kind==='busy'){ for(let i=0;i<300;i++){x.fillStyle=`hsl(${Math.random()*360},70%,50%)`; x.fillRect(Math.random()*800,Math.random()*600,80,80);} }
+  if(kind!=='busy'){
+    // a "cat-like" object: body + head + ears
+    x.fillStyle='#e08a3c'; x.beginPath(); x.ellipse(400,380,150,110,0,0,7); x.fill();
+    x.beginPath(); x.arc(400,230,90,0,7); x.fill();
+    x.beginPath(); x.moveTo(330,180); x.lineTo(345,100); x.lineTo(385,160); x.fill();
+    x.beginPath(); x.moveTo(470,180); x.lineTo(455,100); x.lineTo(415,160); x.fill();
+    x.fillStyle='#fff'; x.beginPath(); x.ellipse(400,400,70,60,0,0,7); x.fill();
+    x.fillStyle='#222'; x.beginPath(); x.arc(370,225,10,0,7); x.arc(430,225,10,0,7); x.fill();
+  }
+  return c;
+}
+const results={};
+for (const k of ['plain','gradient','busy']){
+  const src=scene(k); const blob=await canvasToBlob(src,'image/jpeg',0.9);
+  const d=await decodePhoto(new File([blob],'t.jpg',{type:'image/jpeg'}));
+  const t0=performance.now(); const r=cutoutObject(d); const ms=performance.now()-t0;
+  results[k]={ok:r.backgroundRemoved, pts:r.contour.length/2, colors:r.colors, ms:Math.round(ms), size:r.canvas.width};
+  const wrap=document.createElement('div'); wrap.style.cssText='display:inline-block;margin:6px;background:repeating-conic-gradient(#555 0 25%,#777 0 50%) 0 0/16px 16px';
+  r.canvas.style.width='220px'; wrap.append(r.canvas); document.getElementById('out').append(wrap, document.createTextNode(k));
+}
+// bad file
+try { await decodePhoto(new File([new Uint8Array(500)],'x.txt',{type:'text/plain'})); results.badType='NOT REJECTED'; } catch(e){ results.badType=e.message; }
+try { await decodePhoto(new File([new Uint8Array(500)],'x.jpg',{type:'image/jpeg'})); results.corrupt='NOT REJECTED'; } catch(e){ results.corrupt=e.message; }
+// IndexedDB roundtrip
+const rec={id:'t1',treeId:'test',ownerId:'local',name:'測試',createdAt:Date.now(),mode:'2.5d',photo:new Blob(['x']),colors:[],placement:{hang:[0,1,0],length:.1,yaw:0,tilt:0,scale:1,candidate:1},schema:1};
+await storage.saveOrnament(rec); const list=await storage.listOrnaments('test'); await storage.deleteOrnament('t1'); const after=await storage.listOrnaments('test');
+results.idb={saved:list.length, afterDelete:after.length, blobOk: list[0].photo instanceof Blob};
+window.__results=results;
+</script></body></html>
