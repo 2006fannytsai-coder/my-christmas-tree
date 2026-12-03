@@ -129,7 +129,7 @@ export function createScene(canvas) {
   const snowTex = snowTexture();
   const ground = new THREE.Mesh(
     new THREE.CircleGeometry(16, 64),
-    new THREE.MeshStandardMaterial({ map: snowTex, color: 0xdfe6f5, roughness: 0.92, metalness: 0 }),
+    new THREE.MeshStandardMaterial({ map: snowTex, color: 0xc3cbe0, roughness: 0.92, metalness: 0 }),
   );
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
@@ -342,9 +342,10 @@ export function createDetailViewer(canvas, source) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const env = pmrem.fromScene(new RoomEnvironment(), 0.04);
   scene.environment = env.texture;
+  scene.environmentIntensity = 0.5;
   pmrem.dispose();
-  scene.add(new THREE.HemisphereLight(0xfff0d8, 0x2a1a3a, 0.8));
-  const d = new THREE.DirectionalLight(0xffe6c0, 2);
+  scene.add(new THREE.HemisphereLight(0xfff0d8, 0x2a1a3a, 0.7));
+  const d = new THREE.DirectionalLight(0xffe6c0, 1.4);
   d.position.set(2, 3, 4);
   scene.add(d);
 

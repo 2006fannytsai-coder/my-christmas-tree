@@ -6,7 +6,7 @@ import { TREE } from './tree.js';
 
 const gltfLoader = new GLTFLoader();
 const MAX_TEX = 1024;          // 貼圖最大邊長（手機效能）
-const TARGET_SIZE = 0.3;       // 吊飾最長邊的基準尺寸（樹高約 4.3）
+const TARGET_SIZE = 0.42;       // 吊飾最長邊的基準尺寸（樹高約 4.3）
 
 /** @param {THREE.Object3D} root */
 export function disposeObject(root) {
@@ -135,10 +135,10 @@ export function buildFromCutout(image, contour, edgeColor) {
   tex.anisotropy = 4;
   tex.needsUpdate = true;
   const face = new THREE.MeshPhysicalMaterial({
-    map: tex, roughness: 0.42, metalness: 0.0, clearcoat: 1, clearcoatRoughness: 0.12, alphaTest: 0.02, transparent: false,
+    map: tex, roughness: 0.55, metalness: 0.0, clearcoat: 0.45, clearcoatRoughness: 0.3, envMapIntensity: 0.45, alphaTest: 0.02, transparent: false,
   });
   const edge = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color(edgeColor).lerp(new THREE.Color(0xf3c77a), 0.35), roughness: 0.32, metalness: 0.55, clearcoat: 0.8,
+    color: new THREE.Color(edgeColor).lerp(new THREE.Color(0xf3c77a), 0.3), roughness: 0.38, metalness: 0.45, clearcoat: 0.6, envMapIntensity: 0.7,
   });
   // ExtrudeGeometry 群組：0 = 正反面、1 = 側邊
   const mesh = new THREE.Mesh(geo, [face, edge]);

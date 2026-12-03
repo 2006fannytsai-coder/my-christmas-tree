@@ -32,12 +32,12 @@ function tuftGeometry(needles) {
   /** @type {number[]} */ const pos = [];
   /** @type {number[]} */ const nor = [];
   /** @type {number[]} */ const col = [];
-  const len = 0.085, w = 0.0065, axisLen = 0.16;
+  const len = 0.105, w = 0.0062, axisLen = 0.17;
   const rnd = mulberry32(7);
   for (let i = 0; i < needles; i++) {
     const ax = (i / needles) * axisLen - axisLen * 0.45;
     const ang = i * 2.399 + rnd() * 0.4;
-    const dir = new THREE.Vector3(0.55, Math.cos(ang), Math.sin(ang)).normalize(); // 向前傾斜放射
+    const dir = new THREE.Vector3(0.75, Math.cos(ang), Math.sin(ang)).normalize(); // 向前傾斜放射，較柔順
     const side = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(1, 0, 0)).normalize().multiplyScalar(w);
     const base = new THREE.Vector3(ax, 0, 0);
     const l = len * (0.75 + rnd() * 0.45);
@@ -101,12 +101,12 @@ export function buildTree(opts) {
   group.add(trunk);
 
   // ---- 內層填充（讓枝葉看起來濃密，不透光） ----
-  const innerMat = new THREE.MeshStandardMaterial({ color: 0x0d2a1c, roughness: 1 });
+  const innerMat = new THREE.MeshStandardMaterial({ color: 0x173f2b, roughness: 1 });
   const layers = 9;
   for (let i = 0; i < layers; i++) {
     const y0 = TREE.foliageBase + (i / layers) * (TREE.height - TREE.foliageBase - 0.2);
     const h = (TREE.height - TREE.foliageBase) / layers * 1.9;
-    const r = radiusAt(y0) * 0.7;
+    const r = radiusAt(y0) * 0.78;
     const cone = new THREE.Mesh(new THREE.ConeGeometry(Math.max(r, 0.05), h, 18, 1, true), innerMat);
     cone.position.y = y0 + h / 2 - 0.05;
     cone.receiveShadow = true;
@@ -125,7 +125,7 @@ export function buildTree(opts) {
   /** @type {HangCandidate[]} */
   const candidates = [];
 
-  const tuftSpacing = low ? 0.085 : 0.062;
+  const tuftSpacing = low ? 0.066 : 0.046;
   const up = new THREE.Vector3(0, 1, 0);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), roll = new THREE.Quaternion();
 
@@ -145,7 +145,7 @@ export function buildTree(opts) {
       q.setFromUnitVectors(new THREE.Vector3(1, 0, 0), tan);
       roll.setFromAxisAngle(tan, rnd() * Math.PI * 2);
       q.premultiply(roll);
-      const sc = (0.8 + rnd() * 0.45) * (isMain ? 1.05 - t * 0.25 : 0.85);
+      const sc = (0.9 + rnd() * 0.45) * (isMain ? 1.1 - t * 0.25 : 0.9);
       s.set(sc, sc, sc);
       tuftMatrices.push(m.compose(p, q, s).clone());
       tuftShade.push(t);
@@ -176,10 +176,10 @@ export function buildTree(opts) {
         p.y += -droop * Math.sin(t * Math.PI * 0.85) * len * 0.6 + t * t * 0.1 * len; // 先下垂再微微上翹（雲杉特徵）
         pts.push(p);
       }
-      addBranch(pts, 0.012 + (1 - lt) * 0.01, branchIndex, true);
+      addBranch(pts, 0.006 + (1 - lt) * 0.006, branchIndex, true);
 
       // 小枝：兩側斜出
-      const twigs = low ? 2 : 3 + Math.floor(rnd() * 2);
+      const twigs = low ? 3 : 4 + Math.floor(rnd() * 2);
       const side = new THREE.Vector3().crossVectors(outward, up).normalize();
       for (let w = 0; w < twigs; w++) {
         const t = 0.3 + (w / twigs) * 0.55 + rnd() * 0.08;
@@ -189,7 +189,7 @@ export function buildTree(opts) {
         const tl = len * (0.3 + rnd() * 0.15) * (1 - t * 0.4);
         const p1 = base.clone().addScaledVector(tdir, tl * 0.5); p1.y -= 0.02;
         const p2 = base.clone().addScaledVector(tdir, tl); p2.y += 0.01;
-        addBranch([base, p1, p2], 0.006, branchIndex, false);
+        addBranch([base, p1, p2], 0.0035, branchIndex, false);
       }
       branchIndex++;
     }
@@ -197,7 +197,7 @@ export function buildTree(opts) {
   // 頂端的直立小枝（不是裝飾品）
   addBranch([new THREE.Vector3(0, TREE.height - 0.35, 0), new THREE.Vector3(0, TREE.height - 0.1, 0), new THREE.Vector3(0.01, TREE.height + 0.1, 0)], 0.01, branchIndex++, false);
 
-  const stemMat = new THREE.MeshStandardMaterial({ color: 0x3b2a1c, roughness: 0.9 });
+  const stemMat = new THREE.MeshStandardMaterial({ color: 0x2a1d14, roughness: 0.95 });
   const stems = new THREE.Mesh(mergeGeometries(stemGeos), stemMat);
   stems.castShadow = true;
   group.add(stems);
@@ -207,7 +207,7 @@ export function buildTree(opts) {
   const needleMat = new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: 0.78, metalness: 0.0, side: THREE.DoubleSide,
   });
-  const tuft = tuftGeometry(low ? 12 : 18);
+  const tuft = tuftGeometry(low ? 14 : 22);
   const needles = new THREE.InstancedMesh(tuft, needleMat, tuftMatrices.length);
   const base = new THREE.Color();
   const deep = new THREE.Color(0x1d5a3a), fresh = new THREE.Color(0x4f9a63), blue = new THREE.Color(0x2b6a5a);
